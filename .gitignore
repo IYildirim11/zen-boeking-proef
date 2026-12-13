@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+.DS_Store
+# Nooit in git: mogelijke persoonsgegevens en geheimen
+data/
+exports/
+.env
+.env.*
+*.pem
+*.key
+# Lokale Claude-instellingen
+.claude/

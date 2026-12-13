@@ -1,0 +1,23 @@
+# Startbestand: roept de herbruikbare controles aan bij elke wijziging.
+# Bewust zonder filters op mappen of bestanden: een controle die niet start
+# meldt niets, en dan blijft de verplichte controle "controles / poort" wachten.
+name: ci
+
+on:
+  pull_request:
+  merge_group:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  # Per wijzigingsverzoek vervangt een nieuwe run de oude; op main krijgt elke versie een eigen uitslag.
+  group: ci-${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  # De naam "controles" bepaalt de naam van de verplichte controle: "controles / poort".
+  controles:
+    uses: ./.github/workflows/controles.yml

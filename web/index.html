@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Les boeken — Zen Boeking</title>
+  <meta name="description" content="Boek een yogales bij Zen Boeking: ochtend, middag of avond, voor 1 tot 8 personen.">
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main class="pagina">
+    <section class="intro" aria-labelledby="titel">
+      <h1 id="titel">Adem in.<br>Boek je les.</h1>
+      <p>Kies het moment van de dag dat bij je past, en met hoeveel mensen je komt.</p>
+      <p class="klein">Zen Boeking is een verzonnen studio voor deze test.</p>
+    </section>
+
+    <form id="boeking" class="formulier" novalidate aria-describedby="formulier-uitleg">
+      <p id="formulier-uitleg" class="klein">Alle velden zijn verplicht.</p>
+
+      <fieldset class="lessen">
+        <legend>Welke les?</legend>
+        <label class="tegel"><input type="radio" name="les" value="ochtend" required aria-describedby="fout-les">
+          <span class="tijd">07:30</span><span class="naam">Ochtend</span><span class="omschrijving">Rustig wakker worden</span></label>
+        <label class="tegel"><input type="radio" name="les" value="middag" aria-describedby="fout-les">
+          <span class="tijd">12:15</span><span class="naam">Middag</span><span class="omschrijving">Korte pauze, 45 minuten</span></label>
+        <label class="tegel"><input type="radio" name="les" value="avond" aria-describedby="fout-les">
+          <span class="tijd">19:00</span><span class="naam">Avond</span><span class="omschrijving">Ontspannen afsluiten</span></label>
+        <p class="fout" id="fout-les" aria-live="polite"></p>
+      </fieldset>
+
+      <div class="veld">
+        <label for="naam">Naam</label>
+        <input id="naam" name="naam" autocomplete="name" maxlength="80" required aria-describedby="fout-naam">
+        <p class="fout" id="fout-naam" aria-live="polite"></p>
+      </div>
+
+      <div class="veld">
+        <label for="email">E-mailadres</label>
+        <input id="email" name="email" type="email" autocomplete="email" required aria-describedby="fout-email">
+        <p class="fout" id="fout-email" aria-live="polite"></p>
+      </div>
+
+      <div class="veld">
+        <label for="aantal">Aantal personen</label>
+        <select id="aantal" name="aantal" required aria-describedby="fout-aantal">
+          <option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option>
+          <option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option>
+        </select>
+        <p class="fout" id="fout-aantal" aria-live="polite"></p>
+      </div>
+
+      <button type="submit">Les boeken</button>
+      <p id="bevestiging" class="bevestiging" role="status"></p>
+    </form>
+  </main>
+  <script src="app.js" defer></script>
+</body>
+</html>

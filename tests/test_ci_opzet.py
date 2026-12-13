@@ -1,0 +1,40 @@
+"""De lijst met verplichte controles staat op meerdere plekken; die moeten gelijk blijven."""
+import pathlib
+import re
+import unittest
+
+WORTEL = pathlib.Path(__file__).resolve().parent.parent
+SCRIPT = (WORTEL / "scripts" / "controleer.sh").read_text()
+WORKFLOW = (WORTEL / ".github" / "workflows" / "controles.yml").read_text()
+
+
+def namen_in_script():
+    return re.search(r"^ALLE=\(([^)]*)\)", SCRIPT, re.M).group(1).split()
+
+
+class TestCiOpzet(unittest.TestCase):
+    def test_script_heeft_controles(self):
+        self.assertTrue(namen_in_script())
+
+    def test_elke_controle_heeft_een_functie(self):
+        for naam in namen_in_script():
+            self.assertRegex(SCRIPT, rf"(?m)^controle_{naam}\(\) \{{")
+
+    def test_jobs_zijn_de_controles_plus_poort(self):
+        jobs = re.findall(r"(?m)^  ([a-z_-]+):\n    (?:#.*\n    )*(?:if|runs-on|needs):", WORKFLOW)
+        self.assertEqual(sorted(jobs), sorted(namen_in_script() + ["poort"]))
+
+    def test_elke_job_draait_zijn_eigen_controle(self):
+        for naam in namen_in_script():
+            self.assertIn(f"run: bash scripts/controleer.sh {naam}\n", WORKFLOW)
+
+    def test_poort_wacht_op_alle_controles(self):
+        needs = re.search(r"needs: \[([^\]]*)\]", WORKFLOW).group(1).replace(",", " ").split()
+        self.assertEqual(sorted(needs), sorted(namen_in_script()))
+
+    def test_poort_krijgt_alle_namen_mee(self):
+        argumenten = re.search(r"scripts/poort\.py (.+)\n", WORKFLOW).group(1).split()
+        self.assertEqual(sorted(argumenten), sorted(namen_in_script()))
+
+    def test_poort_draait_altijd(self):
+        self.assertIn("if: ${{ always() }}", WORKFLOW)
