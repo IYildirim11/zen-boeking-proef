@@ -39,7 +39,13 @@ controle_tests() {
 
 controle_typecheck() {
   nodig tsc || return 1
-  local uit="$werkmap/tsc"
+  local uit="$werkmap/tsc" ander
+  # Alleen web/app.ts wordt gebouwd en vergeleken; een ander .ts-bestand zou ongezien blijven.
+  ander="$(find web -name '*.ts' ! -path web/app.ts -print)" || return 1
+  if [ -n "$ander" ]; then
+    echo "MISLUKT: $(head -n 1 <<<"$ander") wordt niet gecontroleerd. Breid de typecheck in dit script uit."
+    return 1
+  fi
   mkdir -p "$uit" || return 1
   tsc --strict --noUncheckedIndexedAccess --target es2022 --lib es2022,dom,dom.iterable \
     --outDir "$uit" web/app.ts || return 1
@@ -78,7 +84,7 @@ zoek_pakketbestanden() {
     -o -name Pipfile.lock -o -name uv.lock -o -name pdm.lock -o -name setup.py -o -name setup.cfg \
     -o -name package.json -o -name package-lock.json -o -name yarn.lock -o -name pnpm-lock.yaml \
     -o -name bun.lock -o -name go.mod -o -name Cargo.lock -o -name Gemfile.lock \
-    -o -name composer.lock -o -name pom.xml -o -name '*.gradle' -o -name '*.gradle.kts' \
+    -o -name composer.lock -o -name composer.json -o -name Gemfile -o -name gradle.lockfile -o -name pom.xml -o -name '*.gradle' -o -name '*.gradle.kts' \
     \) -print >"$werkmap/pakketbestanden.txt"
 }
 
@@ -91,45 +97,79 @@ heeft_een_van() {
   return 1
 }
 
+# Heeft dit pyproject.toml zelf pakketten? (exit 0 = ja, 1 = nee, anders = niet te lezen)
+pyproject_heeft_pakketten() {
+  python3 -I - "$1" <<'PY'
+import sys, tomllib
+with open(sys.argv[1], "rb") as f:
+    d = tomllib.load(f)
+project = d.get("project", {})
+poetry = d.get("tool", {}).get("poetry", {})
+heeft = bool(
+    project.get("dependencies")
+    or project.get("optional-dependencies")
+    or d.get("dependency-groups")
+    or [n for n in poetry.get("dependencies", {}) if n != "python"]
+    or poetry.get("group")
+)
+sys.exit(0 if heeft else 1)
+PY
+}
+
 # osv-scanner slaat een pakketbestand zonder lockbestand stil over. Dat mag niet ongemerkt gebeuren.
 lockbestanden_compleet() {
-  local bestand map goed=0
+  local bestand map naam code goed=0
+  : >"$werkmap/te-scannen.txt"
   while IFS= read -r bestand; do
     map="$(dirname -- "$bestand")"
-    case "$(basename -- "$bestand")" in
-      package.json)
-        if ! heeft_een_van "$map" package-lock.json yarn.lock pnpm-lock.yaml bun.lock; then
-          echo "MISLUKT: $bestand heeft geen lockbestand; de pakketten daarin worden niet gescand."
-          goed=1
-        fi ;;
+    naam="$(basename -- "$bestand")"
+    if [ "$naam" != pyproject.toml ]; then echo "$bestand" >>"$werkmap/te-scannen.txt"; fi
+    case "$naam" in
+      package.json) heeft_een_van "$map" package-lock.json yarn.lock pnpm-lock.yaml bun.lock && continue ;;
+      Pipfile) heeft_een_van "$map" Pipfile.lock && continue ;;
+      Gemfile) heeft_een_van "$map" Gemfile.lock && continue ;;
+      composer.json) heeft_een_van "$map" composer.lock && continue ;;
+      build.gradle | build.gradle.kts) heeft_een_van "$map" gradle.lockfile && continue ;;
+      setup.py | setup.cfg) heeft_een_van "$map" 'requirements*.txt' && continue ;;
       pyproject.toml)
-        if grep -q 'dependencies' "$bestand" &&
-          ! heeft_een_van "$map" poetry.lock uv.lock pdm.lock 'requirements*.txt'; then
-          echo "MISLUKT: $bestand heeft geen lockbestand; de pakketten daarin worden niet gescand."
+        nodig python3 || return 1
+        pyproject_heeft_pakketten "$bestand"
+        code=$?
+        # Zonder eigen pakketten (alleen instellingen) is er niets te scannen.
+        if [ "$code" -eq 1 ]; then continue; fi
+        echo "$bestand" >>"$werkmap/te-scannen.txt"
+        if [ "$code" -ne 0 ]; then
+          echo "MISLUKT: $bestand is niet te lezen."
           goed=1
-        fi ;;
+          continue
+        fi
+        heeft_een_van "$map" poetry.lock uv.lock pdm.lock && continue ;;
+      *) continue ;;
     esac
+    echo "MISLUKT: $bestand heeft geen lockbestand; de pakketten daarin worden niet gescand."
+    goed=1
   done <"$werkmap/pakketbestanden.txt"
   return "$goed"
 }
 
 controle_pakketten() {
   nodig osv-scanner || return 1
-  local uit="$werkmap/osv.txt" code
+  local uit="$werkmap/osv.txt" fouten="$werkmap/osv-fouten.txt" code
   if ! zoek_pakketbestanden; then
     echo "MISLUKT: het zoeken naar pakketbestanden ging fout."
     return 1
   fi
   lockbestanden_compleet || return 1
-  osv-scanner scan source -r . 2>&1 | tee "$uit"
+  osv-scanner scan source -r . 2>"$fouten" | tee "$uit"
   code=${PIPESTATUS[0]}
+  cat "$fouten"
   # osv-scanner kan bij een netwerk- of certificaatfout toch "geen kwetsbaarheden" melden.
-  # Liever een keer te veel afkeuren dan een valse nul doorlaten.
-  if grep -Eiq 'error|failed|certificate|x509|timeout|timed out|deadline exceeded|no such host|unable to|could not|connection refused' "$uit"; then
+  # Alleen het foutkanaal wordt doorzocht, zodat een map of pakket met "error" in de naam niet meetelt.
+  if grep -Eiq 'error|failed|certificate|x509|timeout|timed out|deadline exceeded|no such host|unable to|could not|connection refused' "$fouten"; then
     echo "MISLUKT: osv-scanner meldt een fout; de uitkomst is niet betrouwbaar."
     return 1
   fi
-  if [ -s "$werkmap/pakketbestanden.txt" ]; then
+  if [ -s "$werkmap/te-scannen.txt" ]; then
     if [ "$code" -ne 0 ]; then
       echo "MISLUKT: osv-scanner eindigde met exitcode $code terwijl er pakketbestanden zijn."
       return 1
@@ -137,7 +177,7 @@ controle_pakketten() {
     return 0
   fi
   # Geen pakketbestanden: alleen dan is "niets te scannen" (exitcode 128) goed.
-  if [ "$code" -eq 128 ] && grep -q 'No package sources found' "$uit"; then
+  if [ "$code" -eq 128 ] && grep -q 'No package sources found' "$fouten"; then
     echo "GOED: er zijn geen pakketbestanden, dus er valt niets te scannen."
     return 0
   fi

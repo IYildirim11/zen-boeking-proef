@@ -17,26 +17,37 @@ fi
 tak="$1"
 titel="$2"
 
-if [ "$(git branch --show-current)" != "main" ]; then
-  echo "Je staat niet op main. Ga eerst terug naar main."
-  exit 1
-fi
-if [ -z "$(git status --porcelain)" ]; then
-  echo "Er zijn geen wijzigingen om vast te leggen."
+huidig="$(git branch --show-current)"
+if [ "$huidig" != "main" ] && [ "$huidig" != "$tak" ]; then
+  echo "Je staat op de tak '$huidig'. Ga eerst terug naar main."
   exit 1
 fi
 
-bash scripts/controleer.sh
+# Ging het een vorige keer halverwege mis, dan sta je nog op de nieuwe tak.
+# Draai dan precies hetzelfde commando opnieuw: elke stap hieronder slaat over wat al gedaan is.
+trap 'echo; echo "Het ging mis. Er is niets weg. Draai hetzelfde commando opnieuw, of stuur deze melding naar Claude."' ERR
 
-git switch --quiet -c "$tak"
+if [ "$huidig" = "main" ]; then
+  if [ -z "$(git status --porcelain)" ]; then
+    echo "Er zijn geen wijzigingen om vast te leggen."
+    exit 1
+  fi
+  bash scripts/controleer.sh
+  git switch --quiet -c "$tak"
+fi
+
 git add -A
-echo "Dit wordt vastgelegd:"
-git status --short
-git -c user.name="Eigenaar" -c user.email="eigenaar@example.invalid" commit --quiet \
-  -m "$titel" -m "Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>"
+if [ -n "$(git status --porcelain)" ]; then
+  echo "Dit wordt vastgelegd:"
+  git status --short
+  git -c user.name="Eigenaar" -c user.email="eigenaar@example.invalid" commit --quiet \
+    -m "$titel" -m "Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>"
+fi
 git push --quiet -u origin "$tak"
-gh pr create --base main --head "$tak" --title "$titel" \
-  --body "Alle controles zijn lokaal geslaagd voordat dit is vastgelegd. Mergen kan zodra de poort op GitHub groen is."
+if ! gh pr view "$tak" --json number >/dev/null 2>&1; then
+  gh pr create --base main --head "$tak" --title "$titel" \
+    --body "Alle controles zijn lokaal geslaagd voordat dit is vastgelegd. Mergen kan zodra de poort op GitHub groen is."
+fi
 git switch --quiet main
 
 echo

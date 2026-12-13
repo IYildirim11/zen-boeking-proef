@@ -26,13 +26,13 @@ Alles dagelijks draaien: `bash scripts/controleer.sh`.
 
 | Commando | Uitkomst |
 |---|---|
-| `bash scripts/controleer.sh` | `Ran 27 tests … OK`, `UITKOMST: alle 5 controles geslaagd`, exit 0 |
-| `bash scripts/stukmaakproef.sh` | `Proeven geslaagd: 27, gefaald: 0`, exit 0 |
+| `bash scripts/controleer.sh` | `Ran 31 tests … OK`, `UITKOMST: alle 5 controles geslaagd`, exit 0 |
+| `bash scripts/stukmaakproef.sh` | `Proeven geslaagd: 30, gefaald: 0`, exit 0 |
 | `gitleaks git . --redact` | `1 commits scanned`, `no leaks found`, exit 0 |
 | semgrep, brede regelset, op het nieuwe werk | `Ran 327 rules on 6 files: 0 findings`, exit 0 |
 | osv-scanner | Niets te scannen: er zijn geen pakketbestanden. Dat is geen "0 kwetsbaarheden". |
 
-De 27 lokale proeven dekken onder meer: een falende test, geen tests gevonden, een typefout,
+De 30 lokale proeven dekken onder meer: een falende test, geen tests gevonden, een typefout,
 een verouderde `app.js`, een verzonnen geheim (dat niet leesbaar in het log komt), onveilige code,
 een kwetsbaar pakket, geen netwerk, een pakketbestand zonder lockbestand, een ontbrekend
 hulpmiddel, en de poort bij mislukt, overgeslagen, afgebroken en ontbrekend.
@@ -106,12 +106,21 @@ door de poort moest.
 ## Niet nagekeken of niet gedaan
 
 - Hermes-review: uitgeschakeld voor echte projectcode. Niet gedaan.
-- `/code-review` en `/security-review`: niet gedraaid; toen het werk werd nagelopen was er nog geen git.
-  In plaats daarvan: de architectuur- en de beveiligingscontrole.
-- Wijzigingsverzoeken vanaf een kopie van iemand anders (fork), de merge-wachtrij en het annuleren
-  van lopende runs: niet getest.
-- Een netwerkstoring op GitHub zelf is niet nagebootst; dat is alleen lokaal bewezen.
+- Wijzigingsverzoeken vanaf een kopie van iemand anders (fork): niet getest; daarvoor is een tweede GitHub-account nodig.
+  Verwachting, niet gemeten: zolang zo'n verzoek geen uitslag van de poort heeft, blijft het geblokkeerd (zelfde werking als proef D).
+- Een storing bij GitHub zelf: niet na te bootsen. Verwachting: geen uitslag betekent geblokkeerd (proef D).
+- De merge-wachtrij: niet nagegaan of die op deze repo beschikbaar is; de workflow reageert er wel op (`merge_group`).
 - Toetsenbord, schermlezer en de echte telefoon: niet van toepassing, er is geen schermwerk gewijzigd.
+
+## Reviews achteraf (toen er git was)
+
+- `/code-review` op scripts, workflows en tests: 9 bevindingen, 3 belangrijk. Opgelost (8):
+  een proef die nooit kon falen, lockbestand-controle voor meer soorten pakketbestanden, het hulpscript voor
+  wijzigingsverzoeken is na een fout opnieuw te draaien, de foutzoeker van osv-scanner leest alleen het foutkanaal,
+  `pyproject.toml` wordt echt uitgelezen, de typecheck weigert een onbekend `.ts`-bestand, en twee tests zijn strenger.
+  Bewust open (1): het bewijs dat semgrep echt scande is "minstens één bestand".
+- `/security-review` op die wijzigingen: geen bevindingen.
+- Tegenproef gedaan: met gitleaks expres in uitgebreide stand zonder afscherming faalt de proef "geheim niet in het log" nu wel.
 
 ## Voorstellen (niet doorgevoerd)
 
