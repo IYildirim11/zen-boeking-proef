@@ -27,12 +27,12 @@ Alles dagelijks draaien: `bash scripts/controleer.sh`.
 | Commando | Uitkomst |
 |---|---|
 | `bash scripts/controleer.sh` | `Ran 27 tests … OK`, `UITKOMST: alle 5 controles geslaagd`, exit 0 |
-| `bash scripts/stukmaakproef.sh` | `Proeven geslaagd: 25, gefaald: 0`, exit 0 |
+| `bash scripts/stukmaakproef.sh` | `Proeven geslaagd: 27, gefaald: 0`, exit 0 |
 | `gitleaks git . --redact` | `1 commits scanned`, `no leaks found`, exit 0 |
 | semgrep, brede regelset, op het nieuwe werk | `Ran 327 rules on 6 files: 0 findings`, exit 0 |
 | osv-scanner | Niets te scannen: er zijn geen pakketbestanden. Dat is geen "0 kwetsbaarheden". |
 
-De 25 lokale proeven dekken onder meer: een falende test, geen tests gevonden, een typefout,
+De 27 lokale proeven dekken onder meer: een falende test, geen tests gevonden, een typefout,
 een verouderde `app.js`, een verzonnen geheim (dat niet leesbaar in het log komt), onveilige code,
 een kwetsbaar pakket, geen netwerk, een pakketbestand zonder lockbestand, een ontbrekend
 hulpmiddel, en de poort bij mislukt, overgeslagen, afgebroken en ontbrekend.
@@ -88,7 +88,8 @@ Twee onafhankelijke controles (opbouw en beveiliging) hebben het werk nagelopen.
 1. **Een wijziging kan haar eigen poort aanpassen** (script, poort of workflow). Alleen te sluiten
    met verplichte review op `.github/` en `scripts/`. Met één eigenaar zonder tweede persoon is
    dat niet af te dwingen.
-2. Semgrep kijkt in de vaste controle alleen naar Python, niet naar `web/app.ts` of de workflowbestanden.
+2. Opgelost na het rapport: semgrep kijkt nu ook naar de voorkant (TypeScript) en de workflowbestanden,
+   met twee proeven erbij.
 3. "Herbruikbaar" is nu "kopieerbaar": een volgend project neemt de bestanden over. Er is nog geen
    gedeelde sjabloon-repo.
 4. De stuk-maak-proeven draaien niet automatisch in CI.

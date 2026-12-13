@@ -59,7 +59,9 @@ controle_semgrep() {
   nodig semgrep || return 1
   local uit="$werkmap/semgrep.txt" code
   # --strict: een bestand dat semgrep niet kan lezen telt als fout, niet als "niets gevonden".
-  semgrep scan --config p/python --metrics=off --error --strict . 2>&1 | tee "$uit"
+  # Drie regelsets: de server (Python), de voorkant (TypeScript) en de workflowbestanden.
+  semgrep scan --config p/python --config p/typescript --config p/github-actions \
+    --metrics=off --error --strict . 2>&1 | tee "$uit"
   code=${PIPESTATUS[0]}
   if [ "$code" -ne 0 ]; then return 1; fi
   # Geslaagd telt alleen als semgrep aantoonbaar regels heeft gedraaid op bestanden.
