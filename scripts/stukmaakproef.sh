@@ -74,7 +74,13 @@ verse_kopie
 nep="gh""p_$(python3 -c 'import random, string; r = random.Random(7); print("".join(r.choices(string.ascii_letters + string.digits, k=36)))')"
 printf 'TOKEN = "%s"\n' "$nep" >"$werk/p/api/instelling.py"
 proef "een (verzonnen) geheim in de code" fout "leaks found: 1" bash scripts/controleer.sh geheimen
-geheim_niet_in_log() { ! bash scripts/controleer.sh geheimen 2>&1 | grep -Fq -- "$nep"; }
+# Eerst de uitvoer opvangen, dan pas zoeken: in één pijplijn zou de foutcode van
+# controleer.sh (die hier hoort te falen) de uitkomst van grep overschrijven.
+geheim_niet_in_log() {
+  local log
+  log="$(bash scripts/controleer.sh geheimen 2>&1)" || true
+  [ -n "$log" ] && ! grep -Fq -- "$nep" <<<"$log"
+}
 proef "het gevonden geheim staat niet leesbaar in het log" 0 "" geheim_niet_in_log
 
 echo "-- Semgrep"
@@ -100,6 +106,19 @@ proef "pakketbestand aanwezig maar geen netwerk (valse nul)" fout "de uitkomst i
 verse_kopie
 printf '{"name":"x","version":"1.0.0","dependencies":{"lodash":"4.17.0"}}\n' >"$werk/p/web/package.json"
 proef "pakketbestand zonder lockbestand (wordt anders stil overgeslagen)" fout "heeft geen lockbestand" bash scripts/controleer.sh pakketten
+
+verse_kopie
+printf '[[source]]\nurl = "https://pypi.org/simple"\n\n[packages]\ndjango = "==1.11.0"\n' >"$werk/p/Pipfile"
+printf 'six==1.17.0\n' >"$werk/p/requirements.txt"
+proef "Pipfile zonder lockbestand naast een schoon pakketbestand" fout "Pipfile heeft geen lockbestand" bash scripts/controleer.sh pakketten
+verse_kopie
+printf '[tool.ruff]\nline-length = 100\n# no dependencies here\n' >"$werk/p/pyproject.toml"
+proef "pyproject.toml zonder pakketten blokkeert niet onterecht" 0 "== pakketten: GESLAAGD" bash scripts/controleer.sh pakketten
+
+echo "-- Typecheck dekt alle bestanden"
+verse_kopie
+printf 'export const x: number = 1;\n' >"$werk/p/web/extra.ts"
+proef "een tweede .ts-bestand dat niet wordt gecontroleerd" fout "web/extra.ts wordt niet gecontroleerd" bash scripts/controleer.sh typecheck
 
 echo "-- Hulpmiddel ontbreekt of controle onbekend"
 verse_kopie

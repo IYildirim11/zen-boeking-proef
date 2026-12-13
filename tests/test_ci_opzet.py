@@ -21,7 +21,8 @@ class TestCiOpzet(unittest.TestCase):
             self.assertRegex(SCRIPT, rf"(?m)^controle_{naam}\(\) \{{")
 
     def test_jobs_zijn_de_controles_plus_poort(self):
-        jobs = re.findall(r"(?m)^  ([a-z_-]+):\n    (?:#.*\n    )*(?:if|runs-on|needs):", WORKFLOW)
+        onder_jobs = WORKFLOW.split("\njobs:\n", 1)[1]
+        jobs = re.findall(r"(?m)^  ([A-Za-z0-9_-]+):\s*$", onder_jobs)
         self.assertEqual(sorted(jobs), sorted(namen_in_script() + ["poort"]))
 
     def test_elke_job_draait_zijn_eigen_controle(self):
@@ -51,6 +52,13 @@ class TestProevenWorkflow(unittest.TestCase):
             patroon = rf'(?m)^  {naam}: "([^"]+)"$'
             self.assertEqual(re.findall(patroon, self.proeven), re.findall(patroon, WORKFLOW), naam)
             self.assertEqual(len(re.findall(patroon, WORKFLOW)), 1, naam)
+
+    def test_zelfde_typescript_python_en_node(self):
+        def standaard(naam):
+            return re.search(rf'(?m)^      {naam}:\n        type: string\n        default: "([^"]+)"$', WORKFLOW).group(1)
+        self.assertIn(f'  TYPESCRIPT_VERSIE: "{standaard("typescript-versie")}"\n', self.proeven)
+        self.assertIn(f'python-version: "{standaard("python-versie")}"\n', self.proeven)
+        self.assertIn(f'node-version: "{standaard("node-versie")}"\n', self.proeven)
 
     def test_zelfde_vastgezette_acties(self):
         acties = lambda tekst: set(re.findall(r"uses: (actions/[^\s]+)", tekst))
