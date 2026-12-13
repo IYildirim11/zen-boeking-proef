@@ -1,0 +1,118 @@
+# Eindrapport stap 1: CI-opzet met één poort
+
+Datum: 13 december 2026. Niveau: N4 (CI is infrastructuur). Alleen verzonnen testgegevens.
+
+## Uitkomst in het kort
+
+Elke wijziging doorloopt vijf verplichte controles. Eén afsluitende controle, de **poort**,
+slaagt alleen als alle vijf echt gedraaid en geslaagd zijn. GitHub laat mergen naar `main`
+alleen toe als de poort geslaagd is. Dat is op GitHub bewezen met vier proefwijzigingen.
+
+## Wat er is gebouwd
+
+| Bestand | Wat het doet |
+|---|---|
+| `scripts/controleer.sh` | Draait de controles: `tests`, `typecheck`, `geheimen`, `semgrep`, `pakketten`. Lokaal en in CI hetzelfde script. Bij twijfel mislukt het. |
+| `scripts/poort.py` | Laat alleen door als elke controle "geslaagd" is. Mislukt, overgeslagen, afgebroken of ontbrekend blokkeert. |
+| `.github/workflows/controles.yml` | Eén taak per controle plus de poort. Vaste versies, alleen leesrechten. |
+| `.github/workflows/ci.yml` | Startbestand: draait bij elk wijzigingsverzoek en bij elke wijziging op `main`. |
+| `scripts/stukmaakproef.sh` | Lokaal bewijs: maakt in een tijdelijke kopie per proef één ding stuk en eist de juiste foutmelding. |
+| `scripts/github-proef.sh` | Bewijs op GitHub: zet vier proefwijzigingen klaar en probeert ze te mergen. |
+| `tests/test_poort.py`, `tests/test_ci_opzet.py` | Tests voor de poort, en een test die bewaakt dat de lijst met controles overal gelijk is. |
+
+Alles dagelijks draaien: `bash scripts/controleer.sh`.
+
+## Bewijs lokaal
+
+| Commando | Uitkomst |
+|---|---|
+| `bash scripts/controleer.sh` | `Ran 27 tests … OK`, `UITKOMST: alle 5 controles geslaagd`, exit 0 |
+| `bash scripts/stukmaakproef.sh` | `Proeven geslaagd: 25, gefaald: 0`, exit 0 |
+| `gitleaks git . --redact` | `1 commits scanned`, `no leaks found`, exit 0 |
+| semgrep, brede regelset, op het nieuwe werk | `Ran 327 rules on 6 files: 0 findings`, exit 0 |
+| osv-scanner | Niets te scannen: er zijn geen pakketbestanden. Dat is geen "0 kwetsbaarheden". |
+
+De 25 lokale proeven dekken onder meer: een falende test, geen tests gevonden, een typefout,
+een verouderde `app.js`, een verzonnen geheim (dat niet leesbaar in het log komt), onveilige code,
+een kwetsbaar pakket, geen netwerk, een pakketbestand zonder lockbestand, een ontbrekend
+hulpmiddel, en de poort bij mislukt, overgeslagen, afgebroken en ontbrekend.
+
+## Bewijs op GitHub
+
+Proef-repo (openbaar): https://github.com/IYildirim11/zen-boeking-proef
+
+Instelling op `main`, uitgelezen bij GitHub: beschermd, verplichte controle `controles / poort`
+met als bron GitHub Actions, geldt voor iedereen, ook beheerders.
+
+Eerste run op `main` (vastlegging `6e7d26c`): alle vijf controles en de poort geslaagd.
+
+| Verzoek | Proef | Controles | Poort | Merge-status | Mergepoging | Na afloop |
+|---|---|---|---|---|---|---|
+| #1 | A: goede wijziging | alle vijf geslaagd | geslaagd | `CLEAN` | toegelaten | gemerged |
+| #2 | B: falende test | `tests` mislukt | mislukt | `BLOCKED` | geweigerd | open, niet gemerged |
+| #3 | C: `semgrep` overgeslagen | de rest geslaagd | mislukt | `BLOCKED` | geweigerd | open, niet gemerged |
+| #4 | D: workflow weggehaald | geen enkele gemeld | meldt zich niet | `BLOCKED` | geweigerd | open, niet gemerged |
+
+Wat dit aantoont:
+
+- Een mislukte verplichte controle blokkeert de merge (B).
+- Een overgeslagen controle blokkeert ook, terwijl alle andere groen waren (C).
+  GitHub telt "overgeslagen" zelf als goed; de poort vangt dat af.
+- Een controle die helemaal niet draait blokkeert ook (D).
+- De blokkade gold ook voor de beheerder.
+- Een goede wijziging komt er gewoon door (A).
+
+Hoe elk gegeven is verkregen:
+
+- Kolommen "Controles", "Poort" en "Na afloop": rechtstreeks uitgelezen bij GitHub.
+- Kolom "Merge-status" en de weigermelding (`not mergeable: the base branch policy prohibits the merge`):
+  uit de uitvoer van commando's die de eigenaar zelf draaide. Deze zijn gezien als samenvatting,
+  niet als ruwe uitvoer.
+
+## Bevindingen onderweg, verwerkt
+
+Twee onafhankelijke controles (opbouw en beveiliging) hebben het werk nagelopen. Verwerkt:
+
+- De poort keek alleen naar opgegeven namen. Nu telt alles mee wat hij binnenkrijgt.
+- osv-scanner slaat een pakketbestand zonder lockbestand stil over (met een proef bevestigd).
+  Het script keurt dat nu af.
+- osv-scanner meldde zonder netwerk "0 vulnerabilities". Het script keurt een uitkomst met
+  een foutmelding af.
+- Een gevonden geheim kwam leesbaar in het log. Nu afgeschermd.
+- In CI wordt ook de geschiedenis op geheimen doorzocht.
+- Vier poort-proeven slaagden eerst om de verkeerde reden (de proef stuurde ongeldige invoer).
+  Elke proef eist nu de juiste melding.
+
+## Open punten
+
+1. **Een wijziging kan haar eigen poort aanpassen** (script, poort of workflow). Alleen te sluiten
+   met verplichte review op `.github/` en `scripts/`. Met één eigenaar zonder tweede persoon is
+   dat niet af te dwingen.
+2. Semgrep kijkt in de vaste controle alleen naar Python, niet naar `web/app.ts` of de workflowbestanden.
+3. "Herbruikbaar" is nu "kopieerbaar": een volgend project neemt de bestanden over. Er is nog geen
+   gedeelde sjabloon-repo.
+4. De stuk-maak-proeven draaien niet automatisch in CI.
+5. Semgrep en TypeScript hebben in CI een vaste versie, maar geen controlesom.
+6. De proef-repo is openbaar en de merge-beveiliging staat er nog aan. Na afloop kan de repo
+   privé worden gezet of worden verwijderd; dat is een keuze van de eigenaar.
+
+Opgeruimd na de proef (nagekeken bij GitHub): verzoeken #2, #3 en #4 zijn gesloten, alle
+proeftakken zijn weg, op GitHub staat alleen nog `main`, en de lokale map loopt gelijk.
+Dit rapport en `scripts/github-proef.sh` zijn via een wijzigingsverzoek vastgelegd, dat zelf
+door de poort moest.
+
+## Niet nagekeken of niet gedaan
+
+- Hermes-review: uitgeschakeld voor echte projectcode. Niet gedaan.
+- `/code-review` en `/security-review`: niet gedraaid; toen het werk werd nagelopen was er nog geen git.
+  In plaats daarvan: de architectuur- en de beveiligingscontrole.
+- Wijzigingsverzoeken vanaf een kopie van iemand anders (fork), de merge-wachtrij en het annuleren
+  van lopende runs: niet getest.
+- Een netwerkstoring op GitHub zelf is niet nagebootst; dat is alleen lokaal bewezen.
+- Toetsenbord, schermlezer en de echte telefoon: niet van toepassing, er is geen schermwerk gewijzigd.
+
+## Voorstellen (niet doorgevoerd)
+
+- `CLAUDE.md` van dit project: bij "Commando's" verwijzen naar `bash scripts/controleer.sh`,
+  zodat er één waarheid is. De losse semgrep-regel mist daar nu `--error`.
+- De algemene Claude-map (register, Project Onboard) is niet aangeraakt.
