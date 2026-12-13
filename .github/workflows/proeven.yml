@@ -1,0 +1,64 @@
+# Draait de stuk-maak-proeven: bewijst dat de controles en de poort nog echt blokkeren.
+# Bewust NIET verplicht voor mergen; het is een bewaker van de bewakers.
+# Wordt iemands wijziging aan het controlescript te soepel, dan wordt deze taak rood.
+#
+# Versies en controlesommen hieronder moeten gelijk zijn aan die in controles.yml
+# (tests/test_ci_opzet.py bewaakt dat).
+name: proeven
+
+on:
+  pull_request:
+    paths:
+      - "scripts/**"
+      - "tests/**"
+      - ".github/**"
+  schedule:
+    - cron: "17 5 * * 1" # elke maandagochtend
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: proeven-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  SEMGREP_VERSIE: "1.189.0"
+  GITLEAKS_VERSIE: "8.30.1"
+  GITLEAKS_SHA256: "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb"
+  OSV_VERSIE: "2.7.1"
+  OSV_SHA256: "fb7dab19a8bd9bbe5c3189f09d4b7ee1820c9553a23bac202648a56efd2f6ee8"
+  TYPESCRIPT_VERSIE: "6.0.3"
+
+jobs:
+  stukmaakproef:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+      - name: hulpmiddelen installeren (vaste versies, controlesom waar die er is)
+        run: |
+          set -euo pipefail
+          npm install --global --ignore-scripts "typescript@${TYPESCRIPT_VERSIE}"
+          python3 -m pip install "semgrep==${SEMGREP_VERSIE}"
+          mkdir -p "${RUNNER_TEMP}/bin"
+          bestand="gitleaks_${GITLEAKS_VERSIE}_linux_x64.tar.gz"
+          curl -fsSL -o "${RUNNER_TEMP}/${bestand}" \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSIE}/${bestand}"
+          echo "${GITLEAKS_SHA256}  ${RUNNER_TEMP}/${bestand}" | sha256sum --check --strict
+          tar -xzf "${RUNNER_TEMP}/${bestand}" -C "${RUNNER_TEMP}/bin" gitleaks
+          curl -fsSL -o "${RUNNER_TEMP}/bin/osv-scanner" \
+            "https://github.com/google/osv-scanner/releases/download/v${OSV_VERSIE}/osv-scanner_linux_amd64"
+          echo "${OSV_SHA256}  ${RUNNER_TEMP}/bin/osv-scanner" | sha256sum --check --strict
+          chmod +x "${RUNNER_TEMP}/bin/osv-scanner"
+          echo "${RUNNER_TEMP}/bin" >> "${GITHUB_PATH}"
+      - run: bash scripts/stukmaakproef.sh

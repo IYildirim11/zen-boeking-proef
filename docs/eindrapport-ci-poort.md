@@ -92,7 +92,8 @@ Twee onafhankelijke controles (opbouw en beveiliging) hebben het werk nagelopen.
    met twee proeven erbij.
 3. "Herbruikbaar" is nu "kopieerbaar": een volgend project neemt de bestanden over. Er is nog geen
    gedeelde sjabloon-repo.
-4. De stuk-maak-proeven draaien niet automatisch in CI.
+4. Opgelost na het rapport: de stuk-maak-proeven draaien automatisch op GitHub (`proeven.yml`):
+   wekelijks en bij elke wijziging aan `scripts/`, `tests/` of `.github/`. Niet verplicht voor mergen.
 5. Semgrep en TypeScript hebben in CI een vaste versie, maar geen controlesom.
 6. De proef-repo is openbaar en de merge-beveiliging staat er nog aan. Na afloop kan de repo
    privé worden gezet of worden verwijderd; dat is een keuze van de eigenaar.
