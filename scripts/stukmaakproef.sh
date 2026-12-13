@@ -82,6 +82,12 @@ verse_kopie
 printf 'import subprocess\nimport sys\n\nsubprocess.call(sys.argv[1], shell=True)\nexec(sys.argv[2])\n' >"$werk/p/api/onveilig.py"
 proef "onveilige code (opdracht uit invoer uitvoeren)" fout "api/onveilig.py" bash scripts/controleer.sh semgrep
 verse_kopie
+printf 'const invoer = new URLSearchParams(location.search).get("q") ?? "";\neval(invoer);\n' >"$werk/p/web/onveilig.ts"
+proef "onveilige code in de voorkant (TypeScript)" fout "web/onveilig.ts" bash scripts/controleer.sh semgrep
+verse_kopie
+printf 'name: x\non:\n  pull_request:\njobs:\n  a:\n    runs-on: ubuntu-24.04\n    steps:\n      - run: echo "${{ github.event.pull_request.title }}"\n' >"$werk/p/.github/workflows/onveilig.yml"
+proef "onveilige regel in een workflowbestand" fout ".github/workflows/onveilig.yml" bash scripts/controleer.sh semgrep
+verse_kopie
 proef "semgrep zonder netwerk (regels niet op te halen)" fout "== semgrep: MISLUKT" zonder_netwerk bash scripts/controleer.sh semgrep
 
 echo "-- Pakketten"
