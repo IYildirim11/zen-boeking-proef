@@ -38,3 +38,25 @@ class TestCiOpzet(unittest.TestCase):
 
     def test_poort_draait_altijd(self):
         self.assertIn("if: ${{ always() }}", WORKFLOW)
+
+
+class TestProevenWorkflow(unittest.TestCase):
+    """De proeven-workflow installeert dezelfde hulpmiddelen; versies mogen niet uiteenlopen."""
+
+    def setUp(self):
+        self.proeven = (WORTEL / ".github" / "workflows" / "proeven.yml").read_text()
+
+    def test_zelfde_versies_en_controlesommen(self):
+        for naam in ["SEMGREP_VERSIE", "GITLEAKS_VERSIE", "GITLEAKS_SHA256", "OSV_VERSIE", "OSV_SHA256"]:
+            patroon = rf'(?m)^  {naam}: "([^"]+)"$'
+            self.assertEqual(re.findall(patroon, self.proeven), re.findall(patroon, WORKFLOW), naam)
+            self.assertEqual(len(re.findall(patroon, WORKFLOW)), 1, naam)
+
+    def test_zelfde_vastgezette_acties(self):
+        acties = lambda tekst: set(re.findall(r"uses: (actions/[^\s]+)", tekst))
+        self.assertTrue(acties(self.proeven))
+        self.assertLessEqual(acties(self.proeven), acties(WORKFLOW))
+
+    def test_draait_de_stukmaakproef_met_alleen_leesrechten(self):
+        self.assertIn("run: bash scripts/stukmaakproef.sh\n", self.proeven)
+        self.assertIn("permissions:\n  contents: read\n", self.proeven)
