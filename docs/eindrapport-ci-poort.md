@@ -27,12 +27,12 @@ Alles dagelijks draaien: `bash scripts/controleer.sh`.
 | Commando | Uitkomst |
 |---|---|
 | `bash scripts/controleer.sh` | `Ran 31 tests … OK`, `UITKOMST: alle 5 controles geslaagd`, exit 0 |
-| `bash scripts/stukmaakproef.sh` | `Proeven geslaagd: 30, gefaald: 0`, exit 0 |
+| `bash scripts/stukmaakproef.sh` | `Proeven geslaagd: 31, gefaald: 0`, exit 0 |
 | `gitleaks git . --redact` | `1 commits scanned`, `no leaks found`, exit 0 |
 | semgrep, brede regelset, op het nieuwe werk | `Ran 327 rules on 6 files: 0 findings`, exit 0 |
 | osv-scanner | Niets te scannen: er zijn geen pakketbestanden. Dat is geen "0 kwetsbaarheden". |
 
-De 30 lokale proeven dekken onder meer: een falende test, geen tests gevonden, een typefout,
+De 31 lokale proeven dekken onder meer: een falende test, geen tests gevonden, een typefout,
 een verouderde `app.js`, een verzonnen geheim (dat niet leesbaar in het log komt), onveilige code,
 een kwetsbaar pakket, geen netwerk, een pakketbestand zonder lockbestand, een ontbrekend
 hulpmiddel, en de poort bij mislukt, overgeslagen, afgebroken en ontbrekend.
@@ -118,7 +118,10 @@ door de poort moest.
   een proef die nooit kon falen, lockbestand-controle voor meer soorten pakketbestanden, het hulpscript voor
   wijzigingsverzoeken is na een fout opnieuw te draaien, de foutzoeker van osv-scanner leest alleen het foutkanaal,
   `pyproject.toml` wordt echt uitgelezen, de typecheck weigert een onbekend `.ts`-bestand, en twee tests zijn strenger.
-  Bewust open (1): het bewijs dat semgrep echt scande is "minstens één bestand".
+  De negende is daarna ook opgelost: het bewijs dat semgrep echt scande was "minstens één bestand".
+  Aangetoond: met een `.semgrepignore` die alle eigen code uitsloot meldde de controle "geslaagd" op 3 bestanden.
+  Nu telt het script zelf de eigen Python-, TypeScript- en workflowbestanden en eist het dat semgrep er minstens
+  zoveel bekeek. Er is een proef voor toegevoegd.
 - `/security-review` op die wijzigingen: geen bevindingen.
 - Tegenproef gedaan: met gitleaks expres in uitgebreide stand zonder afscherming faalt de proef "geheim niet in het log" nu wel.
 
