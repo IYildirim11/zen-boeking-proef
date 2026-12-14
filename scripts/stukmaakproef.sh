@@ -97,6 +97,13 @@ verse_kopie
 printf 'api/\n' >"$werk/p/.semgrepignore"
 proef "een uitsluitlijst die de eigen code overslaat (.semgrepignore)" fout "niet bekeken: api/__init__.py, api/boeking.py" bash scripts/controleer.sh semgrep
 verse_kopie
+printf 'web/app.js\n' >"$werk/p/.semgrepignore"
+proef "een uitsluitlijst die het gebouwde JavaScript overslaat" fout "niet bekeken: web/app.js" bash scripts/controleer.sh semgrep
+verse_kopie
+mkdir -p "$werk/p/api/test"
+printf 'def draai(invoer):\n    return eval(invoer)\n' >"$werk/p/api/test/hulp.py"
+proef "code verstopt in een map die test heet" fout "niet bekeken: api/test/hulp.py" bash scripts/controleer.sh semgrep
+verse_kopie
 proef "semgrep zonder netwerk (regels niet op te halen)" fout "== semgrep: MISLUKT" zonder_netwerk bash scripts/controleer.sh semgrep
 
 echo "-- Pakketten"

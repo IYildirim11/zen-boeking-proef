@@ -26,13 +26,13 @@ Alles dagelijks draaien: `bash scripts/controleer.sh`.
 
 | Commando | Uitkomst |
 |---|---|
-| `bash scripts/controleer.sh` | `Ran 35 tests … OK`, `UITKOMST: alle 5 controles geslaagd`, exit 0 |
-| `bash scripts/stukmaakproef.sh` | `Proeven geslaagd: 31, gefaald: 0`, exit 0 |
+| `bash scripts/controleer.sh` | `Ran 37 tests … OK`, `UITKOMST: alle 5 controles geslaagd`, exit 0 |
+| `bash scripts/stukmaakproef.sh` | `Proeven geslaagd: 33, gefaald: 0`, exit 0 |
 | `gitleaks git . --redact` | `1 commits scanned`, `no leaks found`, exit 0 |
 | semgrep, brede regelset, op het nieuwe werk | `Ran 327 rules on 6 files: 0 findings`, exit 0 |
 | osv-scanner | Niets te scannen: er zijn geen pakketbestanden. Dat is geen "0 kwetsbaarheden". |
 
-De 31 lokale proeven dekken onder meer: een falende test, geen tests gevonden, een typefout,
+De 33 lokale proeven dekken onder meer: een falende test, geen tests gevonden, een typefout,
 een verouderde `app.js`, een verzonnen geheim (dat niet leesbaar in het log komt), onveilige code,
 een kwetsbaar pakket, geen netwerk, een pakketbestand zonder lockbestand, een ontbrekend
 hulpmiddel, en de poort bij mislukt, overgeslagen, afgebroken en ontbrekend.
@@ -135,6 +135,17 @@ auteur kan het eigen verzoek niet goedkeuren) of met regels die alleen voor priv
 Wat er nu is: `scripts/raakt-poort.sh` herkent zulke bestanden, en het hulpscript voor wijzigingsverzoeken zet
 dan "LET OP" op het scherm en bovenaan het verzoek op GitHub, met de lijst van bestanden. Dit houdt niets
 tegen; het maakt het zichtbaar op het moment dat de eigenaar merget. Wie het hulpscript omzeilt, krijgt geen waarschuwing.
+
+## Tweede code-review (verzoek 10, 11 en 12)
+
+Zeven bevindingen, drie belangrijk; alle zeven opgelost. Eerst aangetoond: een verplaatst poortbestand gaf geen
+waarschuwing, en onveilige code in `api/test/` werd niet bekeken terwijl de controle "geslaagd" meldde.
+- De waarschuwing kijkt nu zonder hernoem-herkenning, zodat de oude plek van een verplaatst bestand meetelt.
+- Bestaat het verzoek al, dan wordt de tekst op GitHub bijgewerkt.
+- Alleen de eigen map `tests/` valt buiten de semgrep-dekking; code in een andere map die "test" heet laat de controle falen.
+- De dekking kent nu ook JavaScript, en bestandsnamen met bijzondere tekens vallen niet meer weg.
+- De tekst van het verzoek komt uit `scripts/verzoektekst.sh` en wordt met echte invoer getest.
+Niet aangetoond met een proef: de bijzondere tekens en het bijwerken van een bestaand verzoek.
 
 ## Voorstellen (niet doorgevoerd)
 
