@@ -33,6 +33,8 @@ Boekingspagina voor een verzonnen yogastudio. Alleen testgegevens.
 - Controle toevoegen: naam in `ALLE` en functie `controle_<naam>` in het script, plus een job met dezelfde naam,
   in `needs` en in de argumenten van de poort. `tests/test_ci_opzet.py` bewaakt dat dit gelijk blijft.
 - `scripts/stukmaakproef.sh` bewijst dat de controles nog blokkeren; draait ook op GitHub (`proeven.yml`, niet verplicht).
+- Raakt een wijziging de poort zelf (workflows, scripts, bewakende tests), dan meldt het hulpscript dat met "LET OP",
+  ook bovenaan het verzoek op GitHub (`scripts/raakt-poort.sh`). Het houdt niets tegen; noem het altijd vóór het mergen.
 - Achtergrond, bewijs en open punten: `docs/eindrapport-ci-poort.md`.
 
 ## Architectuurregels

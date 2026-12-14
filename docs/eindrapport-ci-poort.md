@@ -26,7 +26,7 @@ Alles dagelijks draaien: `bash scripts/controleer.sh`.
 
 | Commando | Uitkomst |
 |---|---|
-| `bash scripts/controleer.sh` | `Ran 31 tests … OK`, `UITKOMST: alle 5 controles geslaagd`, exit 0 |
+| `bash scripts/controleer.sh` | `Ran 35 tests … OK`, `UITKOMST: alle 5 controles geslaagd`, exit 0 |
 | `bash scripts/stukmaakproef.sh` | `Proeven geslaagd: 31, gefaald: 0`, exit 0 |
 | `gitleaks git . --redact` | `1 commits scanned`, `no leaks found`, exit 0 |
 | semgrep, brede regelset, op het nieuwe werk | `Ran 327 rules on 6 files: 0 findings`, exit 0 |
@@ -126,6 +126,15 @@ door de poort moest.
   Let op: testmappen slaat semgrep standaard over; die vallen dus buiten deze controle.
 - `/security-review` op die wijzigingen: geen bevindingen.
 - Tegenproef gedaan: met gitleaks expres in uitgebreide stand zonder afscherming faalt de proef "geheim niet in het log" nu wel.
+
+## Waarschuwing bij een wijziging aan de poort zelf
+
+Een wijziging die de workflows, de scripts of de bewakende tests aanpast, wordt beoordeeld door haar eigen,
+gewijzigde versie. Echt dichtzetten kan alleen met een tweede persoon die verplicht meekijkt (GitHub: een
+auteur kan het eigen verzoek niet goedkeuren) of met regels die alleen voor privé-repo's of organisaties bestaan.
+Wat er nu is: `scripts/raakt-poort.sh` herkent zulke bestanden, en het hulpscript voor wijzigingsverzoeken zet
+dan "LET OP" op het scherm en bovenaan het verzoek op GitHub, met de lijst van bestanden. Dit houdt niets
+tegen; het maakt het zichtbaar op het moment dat de eigenaar merget. Wie het hulpscript omzeilt, krijgt geen waarschuwing.
 
 ## Voorstellen (niet doorgevoerd)
 
