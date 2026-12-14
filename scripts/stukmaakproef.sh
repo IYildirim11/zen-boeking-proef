@@ -94,8 +94,8 @@ verse_kopie
 printf 'name: x\non:\n  pull_request:\njobs:\n  a:\n    runs-on: ubuntu-24.04\n    steps:\n      - run: echo "${{ github.event.pull_request.title }}"\n' >"$werk/p/.github/workflows/onveilig.yml"
 proef "onveilige regel in een workflowbestand" fout ".github/workflows/onveilig.yml" bash scripts/controleer.sh semgrep
 verse_kopie
-printf 'api/\nweb/\ntests/\nscripts/\n' >"$werk/p/.semgrepignore"
-proef "een uitsluitlijst die de eigen code overslaat (.semgrepignore)" fout "eigen bestanden te controleren" bash scripts/controleer.sh semgrep
+printf 'api/\n' >"$werk/p/.semgrepignore"
+proef "een uitsluitlijst die de eigen code overslaat (.semgrepignore)" fout "niet bekeken: api/__init__.py, api/boeking.py" bash scripts/controleer.sh semgrep
 verse_kopie
 proef "semgrep zonder netwerk (regels niet op te halen)" fout "== semgrep: MISLUKT" zonder_netwerk bash scripts/controleer.sh semgrep
 

@@ -61,34 +61,35 @@ controle_geheimen() {
   gitleaks dir . --no-banner --redact
 }
 
-# Telt de eigen bestanden die semgrep hoort te bekijken: Python, TypeScript en workflowbestanden.
-# Lege bestanden tellen niet mee (die slaat semgrep over). In een git-map gelden dezelfde
-# uitsluitingen als voor semgrep (.gitignore); daarbuiten slaan we alleen de bekende mappen over.
-tel_te_scannen() {
-  local lijst="$werkmap/semgrep-verwacht.txt" pad n=0
+# Zet in $werkmap/semgrep-verwacht.txt de eigen bestanden die semgrep moet bekijken: Python,
+# TypeScript en workflowbestanden. Testmappen tellen niet mee: die slaat semgrep standaard over.
+# In een git-map gelden de uitsluitingen van .gitignore; daarbuiten alleen de bekende mappen.
+lijst_te_scannen() {
+  local alles="$werkmap/semgrep-alles.txt" pad
   if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
-    git ls-files -co --exclude-standard >"$lijst" || return 1
+    git ls-files -co --exclude-standard >"$alles" || return 1
   else
     find . \( -name node_modules -o -name .git -o -name .venv \) -prune -o -type f -print \
-      | sed 's|^\./||' >"$lijst" || return 1
+      | sed 's|^\./||' >"$alles" || return 1
   fi
+  : >"$werkmap/semgrep-verwacht.txt"
   while IFS= read -r pad; do
-    [ -s "$pad" ] || continue
+    [ -f "$pad" ] || continue
+    case "$pad" in tests/*|*/tests/*|test/*|*/test/*) continue ;; esac
     case "$pad" in
-      *.py|*.ts|.github/workflows/*.yml|.github/workflows/*.yaml) n=$((n + 1)) ;;
+      *.py|*.ts|.github/workflows/*.yml|.github/workflows/*.yaml) echo "$pad" >>"$werkmap/semgrep-verwacht.txt" ;;
     esac
-  done <"$lijst"
-  echo "$n"
+  done <"$alles"
 }
 
 controle_semgrep() {
   nodig semgrep || return 1
-  local uit="$werkmap/semgrep.txt" code verwacht gescand
-  verwacht="$(tel_te_scannen)" || { echo "MISLUKT: de eigen bestanden konden niet worden geteld."; return 1; }
+  local uit="$werkmap/semgrep.txt" json="$werkmap/semgrep.json" code
+  lijst_te_scannen || { echo "MISLUKT: de eigen bestanden konden niet worden opgesomd."; return 1; }
   # --strict: een bestand dat semgrep niet kan lezen telt als fout, niet als "niets gevonden".
   # Drie regelsets: de server (Python), de voorkant (TypeScript) en de workflowbestanden.
   semgrep scan --config p/python --config p/typescript --config p/github-actions \
-    --metrics=off --error --strict . 2>&1 | tee "$uit"
+    --metrics=off --error --strict --json-output="$json" . 2>&1 | tee "$uit"
   code=${PIPESTATUS[0]}
   if [ "$code" -ne 0 ]; then return 1; fi
   # Geslaagd telt alleen als semgrep aantoonbaar regels heeft gedraaid op bestanden.
@@ -97,14 +98,26 @@ controle_semgrep() {
     return 1
   fi
   # En het moeten al onze bestanden zijn: een uitsluitlijst (.semgrepignore) die de eigen code
-  # overslaat, geeft anders "0 bevindingen" op een handvol bestanden.
-  gescand="$(grep -Eo 'Ran [0-9]+ rules? on [0-9]+ files?' "$uit" | tail -n 1 | sed -E 's/.* on ([0-9]+) files?/\1/')"
-  if [ -z "$gescand" ] || [ "$verwacht" -lt 1 ] || [ "$gescand" -lt "$verwacht" ]; then
-    echo "MISLUKT: semgrep bekeek ${gescand:-0} bestanden, maar er zijn $verwacht eigen bestanden te controleren."
-    [ -e .semgrepignore ] && echo "Er staat een .semgrepignore in de map; die sluit bestanden uit van de controle."
+  # overslaat, geeft anders "0 bevindingen" op een handvol bestanden. Semgrep schrijft zelf op
+  # welke bestanden het bekeek; elk eigen bestand moet daarin staan.
+  if ! python3 -I - "$json" "$werkmap/semgrep-verwacht.txt" <<'PY'
+import json, sys
+try:
+    bekeken = {p.removeprefix("./") for p in json.load(open(sys.argv[1]))["paths"]["scanned"]}
+except Exception as fout:
+    print(f"MISLUKT: de lijst van bekeken bestanden is onleesbaar ({fout})."); sys.exit(1)
+verwacht = sorted(r.strip() for r in open(sys.argv[2]) if r.strip())
+gemist = [p for p in verwacht if p not in bekeken]
+if not verwacht:
+    print("MISLUKT: er zijn geen eigen bestanden gevonden om te controleren."); sys.exit(1)
+if gemist:
+    print("MISLUKT: semgrep heeft deze eigen bestanden niet bekeken: " + ", ".join(gemist)); sys.exit(1)
+print(f"GOED: semgrep bekeek alle {len(verwacht)} eigen bestanden.")
+PY
+  then
+    if [ -e .semgrepignore ]; then echo "Er staat een .semgrepignore in de map; die sluit bestanden uit van de controle."; fi
     return 1
   fi
-  echo "GOED: semgrep bekeek $gescand bestanden; minstens $verwacht verwacht."
 }
 
 # Zet alle pakketbestanden in $werkmap/pakketbestanden.txt. Een fout bij het zoeken is een fout.
