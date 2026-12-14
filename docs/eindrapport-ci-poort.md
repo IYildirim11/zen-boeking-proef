@@ -120,8 +120,10 @@ door de poort moest.
   `pyproject.toml` wordt echt uitgelezen, de typecheck weigert een onbekend `.ts`-bestand, en twee tests zijn strenger.
   De negende is daarna ook opgelost: het bewijs dat semgrep echt scande was "minstens één bestand".
   Aangetoond: met een `.semgrepignore` die alle eigen code uitsloot meldde de controle "geslaagd" op 3 bestanden.
-  Nu telt het script zelf de eigen Python-, TypeScript- en workflowbestanden en eist het dat semgrep er minstens
-  zoveel bekeek. Er is een proef voor toegevoegd.
+  Nu somt het script zelf de eigen Python-, TypeScript- en workflowbestanden op en eist het dat elk daarvan in
+  de lijst staat die semgrep zelf bijhoudt van bekeken bestanden. Er is een proef voor toegevoegd.
+  Een eerste versie vergeleek alleen aantallen; die klopten toevallig (9 en 9) en die versie is vervangen.
+  Let op: testmappen slaat semgrep standaard over; die vallen dus buiten deze controle.
 - `/security-review` op die wijzigingen: geen bevindingen.
 - Tegenproef gedaan: met gitleaks expres in uitgebreide stand zonder afscherming faalt de proef "geheim niet in het log" nu wel.
 
