@@ -43,10 +43,26 @@ if [ -n "$(git status --porcelain)" ]; then
   git -c user.name="Eigenaar" -c user.email="eigenaar@example.invalid" commit --quiet \
     -m "$titel" -m "Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>"
 fi
+
+# Raakt deze wijziging de poort zelf (workflows, scripts, bewakende tests)? Dan beoordeelt de
+# gewijzigde versie zichzelf. Dat houden we niet tegen, maar het moet wel opvallen:
+# hier op het scherm en bovenaan het wijzigingsverzoek op GitHub.
+geraakt="$(git diff --name-only main HEAD | bash scripts/raakt-poort.sh)"
+tekst="Alle controles zijn lokaal geslaagd voordat dit is vastgelegd. Mergen kan zodra de poort op GitHub groen is."
+if [ -n "$geraakt" ]; then
+  echo
+  echo "LET OP: deze wijziging raakt de poort zelf. Kijk extra goed voordat je merget:"
+  echo "$geraakt" | sed 's/^/  /'
+  tekst="LET OP: deze wijziging raakt de poort zelf. Een groene poort zegt hier minder, want de gewijzigde controles beoordelen zichzelf. Kijk deze bestanden na voordat je merget:
+
+$(echo "$geraakt" | sed 's/^/- /')
+
+$tekst"
+fi
+
 git push --quiet -u origin "$tak"
 if ! gh pr view "$tak" --json number >/dev/null 2>&1; then
-  gh pr create --base main --head "$tak" --title "$titel" \
-    --body "Alle controles zijn lokaal geslaagd voordat dit is vastgelegd. Mergen kan zodra de poort op GitHub groen is."
+  gh pr create --base main --head "$tak" --title "$titel" --body "$tekst"
 fi
 git switch --quiet main
 
