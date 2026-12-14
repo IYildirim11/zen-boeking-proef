@@ -47,21 +47,21 @@ fi
 # Raakt deze wijziging de poort zelf (workflows, scripts, bewakende tests)? Dan beoordeelt de
 # gewijzigde versie zichzelf. Dat houden we niet tegen, maar het moet wel opvallen:
 # hier op het scherm en bovenaan het wijzigingsverzoek op GitHub.
-geraakt="$(git diff --name-only main HEAD | bash scripts/raakt-poort.sh)"
-tekst="Alle controles zijn lokaal geslaagd voordat dit is vastgelegd. Mergen kan zodra de poort op GitHub groen is."
+# --no-renames: een verplaatst poortbestand telt als "weg op de oude plek" en valt dus ook op.
+gewijzigd="$(git diff --no-renames --name-only main HEAD)"
+geraakt="$(echo "$gewijzigd" | bash scripts/raakt-poort.sh)"
+tekst="$(echo "$gewijzigd" | bash scripts/verzoektekst.sh)"
 if [ -n "$geraakt" ]; then
   echo
   echo "LET OP: deze wijziging raakt de poort zelf. Kijk extra goed voordat je merget:"
   echo "$geraakt" | sed 's/^/  /'
-  tekst="LET OP: deze wijziging raakt de poort zelf. Een groene poort zegt hier minder, want de gewijzigde controles beoordelen zichzelf. Kijk deze bestanden na voordat je merget:
-
-$(echo "$geraakt" | sed 's/^/- /')
-
-$tekst"
 fi
 
 git push --quiet -u origin "$tak"
-if ! gh pr view "$tak" --json number >/dev/null 2>&1; then
+if gh pr view "$tak" --json number >/dev/null 2>&1; then
+  # Het verzoek bestond al: werk de tekst bij, zodat de waarschuwing op GitHub klopt met wat er nu in zit.
+  gh pr edit "$tak" --body "$tekst" >/dev/null
+else
   gh pr create --base main --head "$tak" --title "$titel" --body "$tekst"
 fi
 git switch --quiet main

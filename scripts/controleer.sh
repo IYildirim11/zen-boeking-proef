@@ -62,12 +62,15 @@ controle_geheimen() {
 }
 
 # Zet in $werkmap/semgrep-verwacht.txt de eigen bestanden die semgrep moet bekijken: Python,
-# TypeScript en workflowbestanden. Testmappen tellen niet mee: die slaat semgrep standaard over.
+# TypeScript, JavaScript en workflowbestanden. Alleen de eigen testmap `tests/` telt niet mee: die
+# slaat semgrep standaard over. Code in een andere map die "test" heet telt wel mee, en laat de
+# controle dus falen zolang semgrep die overslaat.
 # In een git-map gelden de uitsluitingen van .gitignore; daarbuiten alleen de bekende mappen.
 lijst_te_scannen() {
   local alles="$werkmap/semgrep-alles.txt" pad
   if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
-    git ls-files -co --exclude-standard >"$alles" || return 1
+    # quotepath uit: anders komt een naam met een bijzonder teken (é) verminkt terug en valt hij weg.
+    git -c core.quotepath=off ls-files -co --exclude-standard >"$alles" || return 1
   else
     find . \( -name node_modules -o -name .git -o -name .venv \) -prune -o -type f -print \
       | sed 's|^\./||' >"$alles" || return 1
@@ -75,15 +78,16 @@ lijst_te_scannen() {
   : >"$werkmap/semgrep-verwacht.txt"
   while IFS= read -r pad; do
     [ -f "$pad" ] || continue
-    case "$pad" in tests/*|*/tests/*|test/*|*/test/*) continue ;; esac
+    case "$pad" in tests/*) continue ;; esac
     case "$pad" in
-      *.py|*.ts|.github/workflows/*.yml|.github/workflows/*.yaml) echo "$pad" >>"$werkmap/semgrep-verwacht.txt" ;;
+      *.py|*.ts|*.tsx|*.js|*.jsx|*.mjs|*.cjs|.github/workflows/*.yml|.github/workflows/*.yaml) echo "$pad" >>"$werkmap/semgrep-verwacht.txt" ;;
     esac
   done <"$alles"
 }
 
 controle_semgrep() {
   nodig semgrep || return 1
+  nodig python3 || return 1
   local uit="$werkmap/semgrep.txt" json="$werkmap/semgrep.json" code
   lijst_te_scannen || { echo "MISLUKT: de eigen bestanden konden niet worden opgesomd."; return 1; }
   # --strict: een bestand dat semgrep niet kan lezen telt als fout, niet als "niets gevonden".
